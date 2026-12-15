@@ -169,8 +169,9 @@ nav {
   text-decoration: none;
 }
 
-.hero .button {
+.hero .actions {
   justify-self: center;
+  margin-bottom: 18px;
   align-self: start;
 }
 
@@ -200,7 +201,7 @@ main h2::after {
   background: var(--gold);
 }
 
-/* Видео. На ПК обложка — 3:1, сам ролик — 1792:828. */
+/* Видео. На ПК обложка — 3:1, размер видео уточняется после загрузки. */
 
 .player {
   position: relative;
@@ -227,7 +228,7 @@ main h2::after {
 }
 
 .player.playing {
-  aspect-ratio: 1792 / 828;
+  aspect-ratio: 16 / 9;
   background: #000;
 }
 
@@ -236,18 +237,19 @@ main h2::after {
   object-position: center;
 }
 
-.play {
+.cover {
   position: absolute;
   inset: 0;
-  display: grid;
-  place-items: center;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  border: none;
+  background: var(--ink);
 }
-
-.play:hover {
-  text-decoration: none;
-}
-
-.play span {
+.cover span {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
   display: grid;
   place-items: center;
   width: 66px;
@@ -352,7 +354,7 @@ figcaption {
   align-items: stretch;
 }
 
-.gaz {
+.milestones {
   display: grid;
   align-content: center;
   padding: 24px;
@@ -487,7 +489,7 @@ footer h2 {
     object-fit: cover;
   }
 
-  .hero .button {
+  .hero .actions {
     align-self: stretch;
     margin: 18px 16px 0;
   }
@@ -546,13 +548,13 @@ footer h2 {
     gap: 14px;
   }
 
-  .gaz {
+  .milestones {
     display: block;
     padding: 14px 8px;
     font-size: 26px;
   }
 
-  .gaz br {
+  .milestones br {
     display: none;
   }
 
@@ -573,19 +575,55 @@ footer h2 {
   }
 }
 
-@media (max-width: 650px) {
-  #video .player.playing {
-    aspect-ratio: 16 / 9;
-  }
-
-  #video .player.playing video {
-    object-fit: cover;
-    object-position: center;
-  }
+.actions {display:grid; gap:10px; max-width:100%}
+.actions .button {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:9px;
+  min-height:48px;
+  padding:12px 17px;
+  font-size:clamp(16px,1.5vw,18px);
 }
-
-@media (hover: none) and (pointer: coarse) {
-  #video-note:has(a) {
-    display: none;
-  }
+.vk {background:#0077ff}
+.vk:hover {background:#005fcf}
+.vk svg {flex:none}
+footer {flex-wrap:wrap}
+.player.playing {max-height:calc(100vh - 102px); max-height:calc(100dvh - 102px)}
+.player.playing video {position:absolute; inset:0}
+.cover:focus-visible {outline-offset:-5px}
+.playlist {margin-top:14px}
+.playlist button {
+  display:flex;
+  align-items:center;
+  gap:15px;
+  width:100%;
+  padding:13px 16px;
+  border:none;
+  border-bottom:1px solid #c4953755;
+  text-align:left;
+  font-size:clamp(17px,1.5vw,21px);
+  line-height:1.32;
+  background:transparent;
+}
+.playlist button::before {
+  content:"";
+  width:28px;
+  height:28px;
+  flex:none;
+  border-radius:50%;
+  border:1px solid var(--ink);
+  background: center / 11px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath fill='%230b213e' d='M2 0L12 6 2 12Z'/%3E%3C/svg%3E");
+}
+@media (hover:hover) {
+  .playlist button:hover {background:#eee8de}
+  .cover:hover span {background:#990523}
+}
+.playlist button[aria-current] {background:#e0ebfa; color:#103e83; font-weight:bold; border-radius:6px}
+.playlist button[aria-current]::before {background-color:#f8cb91; filter:invert(1); border-color:transparent}
+@media (max-width:650px) {
+  .actions {width:calc(100% - 32px)}
+  footer .actions {width:100%}
+  .playlist button {gap:10px; padding:12px 6px}
+  .bar .phone {font-size:clamp(14px,4.4vw,16px)}
 }

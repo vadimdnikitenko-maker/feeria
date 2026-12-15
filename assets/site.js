@@ -26,7 +26,7 @@ function loadGallery(filenames) {
       if (!name || /[/\\]/.test(name) || !/\.(jpe?g|webp|png|gif|avif)$/i.test(name)) continue;
       photos.push({
         title: name.slice(0, name.lastIndexOf('.')),
-        url: 'image/' + encodeURIComponent(name)
+        url: 'gallery/' + encodeURIComponent(name)
       });
     }
     if (!photos.length) {
@@ -67,77 +67,12 @@ function loadGallery(filenames) {
   }
 }
 
-function embeddedVideo(url) {
-  const host = url.hostname.toLowerCase().replace(/^www\./, '');
-  const parts = url.pathname.split('/').filter(Boolean);
-  let id;
-  if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'youtube-nocookie.com') {
-    id = parts[0] === 'watch' ? url.searchParams.get('v') :
-      ['shorts', 'embed', 'live'].includes(parts[0]) ? parts[1] : '';
-  }
-  if (host === 'youtu.be') id = parts[0];
-  if (/^[\w-]{11}$/.test(id || '')) return 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1';
-  if (host === 'rutube.ru') {
-    const match = url.pathname.match(/^\/(?:video|play\/embed)\/([a-f\d]{32})\/?$/i);
-    if (match) {
-      const embed = new URL('https://rutube.ru/play/embed/' + match[1]);
-      if (url.searchParams.has('p')) embed.searchParams.set('p', url.searchParams.get('p'));
-      return embed.href;
-    }
-  }
-  return '';
-}
-
-function loadVideo(source) {
-  const play = document.querySelector('.play');
-  const player = document.querySelector('.player');
-  const note = document.querySelector('#video-note');
-  try {
-    if (!source) throw new Error();
-    const url = new URL(source, document.baseURI);
-    if (!['https:', 'http:'].includes(url.protocol)) throw new Error();
-    play.href = url.href;
-    play.target = '_blank';
-    play.rel = 'noopener noreferrer';
-    play.hidden = false;
-    const embed = embeddedVideo(url);
-    const direct = /\.(mp4|webm|ogv)$/i.test(url.pathname);
-    if (!embed && !direct) return;
-    play.addEventListener('click', event => {
-      if (event.ctrlKey || event.metaKey || event.shiftKey) return;
-      event.preventDefault();
-      const media = document.createElement(direct ? 'video' : 'iframe');
-      if (direct) {
-        media.controls = true;
-        media.playsInline = true;
-        media.src = url.href;
-      } else {
-        media.title = 'Видео выступления «Феерии»';
-        media.allow = 'autoplay; fullscreen; picture-in-picture';
-        media.allowFullscreen = true;
-        media.src = embed;
-      }
-      player.classList.add('playing');
-      player.replaceChildren(media);
-      if (direct) media.play().catch(() => {});
-      const original = document.createElement('a');
-      original.href = url.href;
-      original.target = '_blank';
-      original.rel = 'noopener noreferrer';
-      original.textContent = 'Открыть видео отдельно';
-      note.append(original);
-    });
-  } catch {
-    note.textContent = 'Видео скоро появится.';
-  }
-}
-
 function parseConfig(text) {
   const sections = new Map();
   let section;
   for (const line of text.split(/\r?\n/)) {
     const value = line.trim();
-    if (!value) continue;
+    if (!value || value.startsWith('#')) continue;
     if (value.startsWith('[') && value.endsWith(']')) {
       section = [];
       sections.set(value.slice(1, -1).trim().toLowerCase(), section);
@@ -148,33 +83,107 @@ function parseConfig(text) {
   return sections;
 }
 
+const note = document.querySelector('#video-note');
+
+function setupPlayer(config) {
+  const player = document.querySelector('.player');
+  const cover = player.querySelector('.cover');
+  const video = player.querySelector('video');
+  const list = document.querySelector('.playlist');
+  const [desktop, mobile] = config.get('обложка видео') || [];
+  cover.querySelector('source').srcset = 'image/' + encodeURIComponent(mobile || desktop);
+  cover.querySelector('img').src = 'image/' + encodeURIComponent(desktop);
+
+  const clips = (config.get('видео') || []).map(line => {
+    const [id, file, title] = line.split('|').map(part => part.trim());
+    return {id, file, title};
+  }).filter(item => item.title && /^[^/\\]+\.mp4$/i.test(item.file));
+  if (!clips.length) {
+    note.textContent = 'В config.txt нет записей для воспроизведения.';
+    return;
+  }
+
+  let active;
+  let request = 0;
+  function reset(message = '') {
+    request++;
+    active?.button.removeAttribute('aria-current');
+    active = null;
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+    video.hidden = true;
+    player.classList.remove('playing');
+    player.style.removeProperty('aspect-ratio');
+    cover.hidden = false;
+    note.textContent = message;
+  }
+
+  function reveal() {
+    const rect = player.getBoundingClientRect();
+    if (rect.top < document.querySelector('header').offsetHeight || rect.bottom > innerHeight) {
+      player.scrollIntoView({block: 'start'});
+    }
+  }
+
+  function start(clip) {
+    const token = ++request;
+    active?.button.removeAttribute('aria-current');
+    active = clip;
+    clip.button.setAttribute('aria-current', 'true');
+    note.textContent = '';
+    cover.hidden = true;
+    player.classList.add('playing');
+    player.style.removeProperty('aspect-ratio');
+    video.hidden = false;
+    video.setAttribute('aria-label', clip.title);
+    video.src = 'videos/' + encodeURIComponent(clip.file);
+    video.play().catch(error => {
+      if (token !== request || error.name === 'AbortError') return;
+      if (error.name === 'NotAllowedError') note.textContent = 'Нажмите ▶ в плеере.';
+      else reset('Не удалось открыть видео «' + clip.title + '».');
+    });
+    reveal();
+  }
+
+  video.onloadedmetadata = () => {
+    if (active && video.videoWidth) {
+      player.style.aspectRatio = video.videoWidth + ' / ' + video.videoHeight;
+      reveal();
+    }
+  };
+  video.onended = () => reset();
+  video.onerror = () => {
+    if (active && video.error) reset('Не удалось воспроизвести «' + active.title + '».');
+  };
+  for (const clip of clips) {
+    const button = document.createElement('button');
+    button.textContent = clip.title;
+    button.onclick = () => start(clip);
+    clip.button = button;
+    list.append(button);
+  }
+  const first = clips.find(clip => clip.id === config.get('по умолчанию')?.[0]) || clips[0];
+  cover.setAttribute('aria-label', 'Смотреть — ' + first.title);
+  cover.onclick = () => start(first);
+  cover.disabled = false;
+}
+
 async function init() {
   try {
     const response = await fetch('config.txt', {cache: 'no-store'});
-    if (!response.ok) throw new Error();
-    const settings = parseConfig(await response.text());
-    const cover = settings.get('обложка видео')?.[0];
-    if (cover && !/[/\\]/.test(cover)) {
-      const poster = document.querySelector('.player img');
-      poster.src = 'image/' + encodeURIComponent(cover);
-	  const mobileCover = document.createElement('source');
-mobileCover.media = '(max-width: 650px)';
-mobileCover.srcset = 'image/video-mobile.png';
-
-const picture = document.createElement('picture');
-picture.style.display = 'block';
-picture.style.height = '100%';
-
-poster.replaceWith(picture);
-picture.append(mobileCover, poster);
-      poster.hidden = false;
+    if (!response.ok) throw new Error(response.status);
+    const config = parseConfig(await response.text());
+    const vk = config.get('вконтакте')?.[0];
+    if (/^https:\/\/(vk\.ru|vk\.com)\//i.test(vk)) {
+      document.querySelectorAll('.vk').forEach(link => link.href = vk);
     }
-    loadGallery(settings.get('карусель') || []);
-    loadVideo(settings.get('видео')?.[0]);
+    loadGallery(config.get('карусель') || []);
+    setupPlayer(config);
   } catch {
-    document.querySelector('#gallery-note').textContent = 'Не удалось прочитать config.txt.';
-    document.querySelector('#video-note').textContent = 'Не удалось прочитать config.txt.';
+    note.textContent = location.protocol === 'file:'
+      ? 'Откройте сайт через локальный веб-сервер, чтобы загрузить config.txt.'
+      : 'Не удалось прочитать config.txt. Обновите страницу.';
   }
 }
-
 init();
