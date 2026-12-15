@@ -44,22 +44,108 @@ function loadGallery(filenames) {
       card.append(img, caption);
       track.append(card);
     }
-    function refresh() {
-      prev.hidden = next.hidden = track.scrollWidth <= track.clientWidth + 2;
-    }
+    const gallery = track.closest('.gallery');
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const count = photos.length;
+    const delay = 4000;
+    let timer, settle, cycle = 0, index = 0;
+    let hover = false, touching = false, visible = true;
+    const originals = Array.from(track.children);
+    track.style.scrollbarWidth = 'none';
+    track.style.overflowAnchor = 'none';
+
+    // Два запасных набора позволяют листать через границу в обе стороны.
+    function copySet() {
+      return originals.map(card => {
+        const copy = card.cloneNode(true);
+        copy.setAttribute('aria-hidden', 'true');
+        return copy;
+      });
+    }
+    function position(i) {
+      return track.children[i].getBoundingClientRect().left -
+             track.children[0].getBoundingClientRect().left;
+    }
+    function schedule() {
+      clearTimeout(timer);
+      if (cycle && visible && !document.hidden && !hover && !touching &&
+          !reduced.matches && !gallery.querySelector(':focus-visible')) {
+        timer = setTimeout(() => step(1), delay);
+      }
+    }
+    function refresh() {
+      clearTimeout(settle);
+      const width = originals[0].getBoundingClientRect().width;
+      const gap = parseFloat(getComputedStyle(track).columnGap) || 0;
+      const enabled = count > 1 && width > 0 &&
+        count * (width + gap) - gap > track.clientWidth + 2;
+      prev.hidden = next.hidden = !enabled;
+      if (enabled) {
+        if (!cycle) {
+          track.prepend(...copySet());
+          track.append(...copySet());
+        }
+        cycle = position(count);
+        track.scrollLeft = position(count + index);
+      } else if (cycle) {
+        track.replaceChildren(...originals);
+        cycle = 0;
+        index = 0;
+      }
+      schedule();
+    }
+    function finish() {
+      if (!cycle || touching) return;
+      const current = Math.round(track.scrollLeft * count / cycle);
+      index = ((current % count) + count) % count;
+      // Возвращаемся к тому же кадру в центре без обратной анимации.
+      if (current < count || current >= 2 * count) {
+        track.scrollLeft = position(count + index);
+      }
+      schedule();
+    }
     function step(direction) {
-      const max = track.scrollWidth - track.clientWidth;
-      const stride = track.children[1].offsetLeft - track.children[0].offsetLeft;
-      const offset = track.scrollLeft;
-      let target = (direction > 0 ? Math.floor((offset + 1) / stride) + 1
-        : Math.ceil((offset - 1) / stride) - 1) * stride;
-      if (direction > 0 && offset >= max - 2) target = 0;
-      if (direction < 0 && offset <= 2) target = max;
-      track.scrollTo({left: target, behavior: reduced.matches ? 'instant' : 'smooth'});
+      if (!cycle || touching) return;
+      clearTimeout(settle);
+      finish();
+      const left = position(count + index + direction);
+      track.scrollTo({left, behavior: reduced.matches ? 'instant' : 'smooth'});
+      schedule();
+    }
+    function onScroll() {
+      clearTimeout(timer);
+      clearTimeout(settle);
+      settle = setTimeout(finish, 160);
     }
     prev.onclick = () => step(-1);
     next.onclick = () => step(1);
+    track.addEventListener('scroll', onScroll, {passive:true});
+    gallery.addEventListener('pointerenter', e => {
+      if (e.pointerType === 'mouse') { hover = true; schedule(); }
+    });
+    gallery.addEventListener('pointerleave', e => {
+      if (e.pointerType === 'mouse') { hover = false; schedule(); }
+    });
+    track.addEventListener('touchstart', () => {
+      touching = true;
+      clearTimeout(timer);
+    }, {passive:true});
+    for (const event of ['touchend', 'touchcancel']) {
+      track.addEventListener(event, e => {
+        touching = e.touches.length > 0;
+        onScroll();
+      }, {passive:true});
+    }
+    gallery.addEventListener('focusin', schedule);
+    gallery.addEventListener('focusout', () => queueMicrotask(schedule));
+    document.addEventListener('visibilitychange', schedule);
+    reduced.addEventListener?.('change', schedule);
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(([entry]) => {
+        visible = entry.isIntersecting;
+        schedule();
+      }).observe(track);
+    }
     new ResizeObserver(refresh).observe(track);
     refresh();
   } catch {
@@ -175,7 +261,7 @@ async function init() {
     if (!response.ok) throw new Error(response.status);
     const config = parseConfig(await response.text());
     const vk = config.get('вконтакте')?.[0];
-    if (/^https:\/\/(vk\.ru|vk\.com)\//i.test(vk)) {
+    if (/^https:\/\/(vk\.ru|vk\.com|vk\.me)\//i.test(vk)) {
       document.querySelectorAll('.vk').forEach(link => link.href = vk);
     }
     loadGallery(config.get('карусель') || []);

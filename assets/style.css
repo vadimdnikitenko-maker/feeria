@@ -585,8 +585,8 @@ footer h2 {
   padding:12px 17px;
   font-size:clamp(16px,1.5vw,18px);
 }
-.vk {background:#0077ff}
-.vk:hover {background:#005fcf}
+.vk {background:var(--ink)}
+.vk:hover {background:#183653}
 .vk svg {flex:none}
 footer {flex-wrap:wrap}
 .player.playing {max-height:calc(100vh - 102px); max-height:calc(100dvh - 102px)}
@@ -619,11 +619,54 @@ footer {flex-wrap:wrap}
   .playlist button:hover {background:#eee8de}
   .cover:hover span {background:#990523}
 }
-.playlist button[aria-current] {background:#e0ebfa; color:#103e83; font-weight:bold; border-radius:6px}
-.playlist button[aria-current]::before {background-color:#f8cb91; filter:invert(1); border-color:transparent}
+.playlist button[aria-current] {background:#F2E8D3; color:var(--ink); font-weight:bold; border-radius:6px}
+.playlist button[aria-current]::before {background-color:var(--red); border-color:var(--red);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath fill='white' d='M2 0L12 6 2 12Z'/%3E%3C/svg%3E")}
 @media (max-width:650px) {
   .actions {width:calc(100% - 32px)}
   footer .actions {width:100%}
   .playlist button {gap:10px; padding:12px 6px}
   .bar .phone {font-size:clamp(14px,4.4vw,16px)}
+}
+
+/* Подвал на компьютере. На мобильных остаётся исходная компоновка. */
+@media (min-width: 851px) {
+  #contacts {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr 1fr 1fr;
+    gap: clamp(10px, 1.3vw, 20px);
+    align-items: center;
+  }
+  #contacts h2 {
+    justify-content: flex-start;
+    font-size: clamp(17px, 1.92vw, 26px);
+    white-space: nowrap;
+  }
+  #contacts > div:first-of-type {
+    font-size: clamp(12px, 1.24vw, 17px);
+    line-height: 1.3;
+  }
+  #contacts .actions {display: contents}
+  #contacts .actions a[href^="tel:"] {display: none}
+  #contacts .phone, #contacts .vk {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(5px, .65vw, 10px);
+    min-height: 48px;
+    padding: 10px 4px;
+    border-radius: 5px;
+    font-size: clamp(13px, 1.35vw, 18px);
+    line-height: 1.2;
+    white-space: nowrap;
+    color: white;
+    text-decoration: none;
+  }
+  #contacts .phone {
+    background: var(--red);
+    font-size: clamp(15px, 1.55vw, 21px);
+  }
+  #contacts .phone::before {color: inherit; margin: 0}
+  #contacts .phone:hover {background: #990523}
+  #contacts .vk svg {width: clamp(17px, 1.8vw, 24px)}
 }
