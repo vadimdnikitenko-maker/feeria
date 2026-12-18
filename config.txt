@@ -2,14 +2,13 @@
 https://vk.me/drobson
 
 [Карусель]
-Парадный.webp
+NIGHT2DAY.webp
+Волейбол.webp
+Вселенная.webp
 Народный.webp
+Наследие.webp
+Парадный.webp
 Спортивный.webp
-волейбол.webp
-две.webp
-луна.webp
-много.webp
-судьба.webp
 
 [Обложка видео]
 video.png
