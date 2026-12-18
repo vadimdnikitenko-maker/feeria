@@ -5,11 +5,11 @@ https://vk.me/drobson
 Парадный.webp
 Народный.webp
 Спортивный.webp
-волейбол.jpg
-две.jpg
-луна.jpg
-много.jpg
-судьба.jpg
+волейбол.webp
+две.webp
+луна.webp
+много.webp
+судьба.webp
 
 [Обложка видео]
 video.png
