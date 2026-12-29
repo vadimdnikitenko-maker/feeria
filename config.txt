@@ -11,8 +11,8 @@ https://vk.me/drobson
 Спортивный.webp
 
 [Обложка видео]
-video.png
-video-mobile.png
+video.webp
+video-mobile.webp
 
 # Номер перед первым разделителем | в списке ниже
 [По умолчанию]
